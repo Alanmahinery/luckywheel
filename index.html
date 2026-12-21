@@ -1,0 +1,176 @@
+
+<div id="my-lucky"></div>
+<div id="result" style="text-align:center;margin-top:15px;font-size:16px;"></div>
+<div id="history" style="text-align:center;margin-top:10px;"></div>
+
+<script>
+const prizes = [
+  { name: '一等奖：小米手机17 MAX', color: '#e9e8fe' },
+  { name: '感谢参与', color: '#b8c5f2' },
+  { name: '二等奖：大疆Pocket 4', color: '#e9e8fe' },
+  { name: '感谢参与', color: '#b8c5f2' },
+  { name: '三等奖：金项链', color: '#e9e8fe' },
+  { name: '感谢参与', color: '#b8c5f2' }
+];
+
+const prizeIndexes = [0, 2, 4];
+
+let totalSpins = 0;
+const maxSpins = 10;
+let spinning = false;
+let bonusPending = false;
+let won = [];
+let history = [];
+
+const myLucky = new LuckyCanvas.LuckyWheel('#my-lucky', {
+  width: '320px',
+  height: '320px',
+
+  blocks: [
+    {
+      padding: '10px',
+      background: '#FF69A4'
+    }
+  ],
+
+  prizes: prizes.map((p, i) => ({
+    background: i % 2 === 0
+      ? '#FFB6D5'
+      : '#FFFFFF',
+
+    fonts: [{
+      text: p.name,
+      fontSize: '14px',
+      fontColor: '#FF0033',
+      fontWeight: 'bold'
+    }]
+  })),
+
+  buttons: [
+    {
+      radius: '40%',
+      background: '#FF69A4'
+    },
+    {
+      radius: '35%',
+      background: '#FFB6D5'
+    },
+    {
+      radius: '30%',
+      background: '#FF1493',
+      pointer: true,
+      fonts: [{
+        text: '开始',
+        top: '-10px',
+        fontColor: '#FFFFFF',
+        fontSize: '18px',
+        fontWeight: 'bold'
+      }]
+    }
+  ],
+
+  start: function () {
+    if (spinning || totalSpins >= maxSpins) return;
+
+    spinning = true;
+    totalSpins++;
+
+    // 计算尚未获得的奖项
+    let missing = prizeIndexes.filter(i => !won.includes(i));
+
+    // 保底机制：剩余旋转次数等于缺少奖项数量时，
+    // 强制抽取尚未获得的奖项
+    let remaining = maxSpins - totalSpins;
+
+    let targetIndex;
+
+    if (missing.length > 0 && remaining < missing.length) {
+      targetIndex = missing[
+        Math.floor(Math.random() * missing.length)
+      ];
+    } else {
+      // 正常随机抽奖
+      targetIndex = Math.floor(Math.random() * prizes.length);
+    }
+
+    // 隐藏奖励触发时，确保下一次抽到未获得的奖项
+    if (bonusPending && missing.length > 0) {
+      targetIndex = missing[
+        Math.floor(Math.random() * missing.length)
+      ];
+      bonusPending = false;
+    }
+
+    myLucky.play();
+
+    setTimeout(() => {
+      myLucky.stop(targetIndex);
+    }, 2000);
+  },
+
+  end: function (prize) {
+    spinning = false;
+
+    const index = prizes.findIndex(
+      p => p.name === prize.fonts[0].text
+    );
+
+    const name = prizes[index].name;
+
+    history.push('第' + totalSpins + '次：' + name);
+
+    if (prizeIndexes.includes(index)) {
+      if (!won.includes(index)) {
+        won.push(index);
+      }
+
+      document.getElementById('result').innerHTML =
+        '🎉 恭喜获得：' + name;
+
+    } else {
+      // 感谢参与，触发隐藏奖励
+      if (totalSpins < maxSpins &&
+          won.length < 3) {
+
+        bonusPending = true;
+
+        document.getElementById('result').innerHTML =
+          '🎁 恭喜触发隐藏奖励！<br>' +
+          '额外获得一次抽奖机会！';
+
+        setTimeout(() => {
+          if (!spinning && totalSpins < maxSpins) {
+            myLucky.start();
+          }
+        }, 1200);
+
+      } else {
+        document.getElementById('result').innerHTML =
+          '本次抽奖结束';
+      }
+    }
+
+    document.getElementById('history').innerHTML =
+      '<b>抽奖记录（' + totalSpins + '/' + maxSpins + '）</b><br>' +
+      history.join('<br>') +
+      '<br><br>已获得奖项：' + won.length + '/3';
+
+    // 全部奖项抽齐
+    if (won.length === 3) {
+      bonusPending = false;
+
+      setTimeout(() => {
+        document.getElementById('result').innerHTML =
+          '🏆 恭喜！三个奖项全部抽齐！<br>' +
+          '总抽奖次数：' + totalSpins + '次';
+      }, 500);
+    }
+
+    // 达到最大次数
+    if (totalSpins >= maxSpins && won.length < 3) {
+      document.getElementById('result').innerHTML =
+        '抽奖次数已达上限';
+    }
+  }
+});
+</script>
